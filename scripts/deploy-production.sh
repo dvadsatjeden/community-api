@@ -39,27 +39,41 @@ verify_current_main_or_exit() {
 
 verify_current_main_or_exit
 
-previous_revision=$(git rev-parse HEAD)
-if ! git merge-base --is-ancestor "$previous_revision" "$revision"; then
+checkout_revision=$(git rev-parse HEAD)
+if ! git merge-base --is-ancestor "$checkout_revision" "$revision"; then
   printf 'Deployment stopped. Checkout %s is outside the history of %s.\n' \
-    "$previous_revision" "$revision" >&2
+    "$checkout_revision" "$revision" >&2
   exit 1
 fi
 
-api_container=$(docker compose ps --status running -q community-api)
-web_container=$(docker compose ps --status running -q community-app)
-if [[ -z $api_container || -z $web_container ]]; then
-  printf 'Both production services must be running in this Compose project.\n' >&2
-  exit 1
+read_running_images() {
+  local api_container web_container
+  api_container=$(docker compose ps --status running -q community-api)
+  web_container=$(docker compose ps --status running -q community-app)
+  if [[ -z $api_container || -z $web_container ]]; then
+    printf 'Both production services must be running in this Compose project.\n' >&2
+    return 1
+  fi
+  api_image=$(docker inspect --format '{{.Image}}' "$api_container")
+  web_image=$(docker inspect --format '{{.Image}}' "$web_container")
+}
+
+deployment_record=$(git rev-parse --git-path d21-production-images)
+read_running_images
+previous_revision=unknown
+if [[ -f $deployment_record ]] &&
+  read -r recorded_revision recorded_api recorded_web <"$deployment_record" &&
+  [[ $recorded_revision =~ ^[0-9a-f]{40}$ && $recorded_api == "$api_image" && $recorded_web == "$web_image" ]]; then
+  previous_revision=$recorded_revision
 fi
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 api_rollback="community-api:rollback-$stamp"
 web_rollback="community-app:rollback-$stamp"
-docker image tag "$(docker inspect --format '{{.Image}}' "$api_container")" "$api_rollback"
-docker image tag "$(docker inspect --format '{{.Image}}' "$web_container")" "$web_rollback"
-printf 'Previous checkout %s. Running images saved as %s and %s.\n' \
-  "$previous_revision" "$api_rollback" "$web_rollback"
+docker image tag "$api_image" "$api_rollback"
+docker image tag "$web_image" "$web_rollback"
+printf 'Running images saved as %s and %s (deployed revision: %s).\n' \
+  "$api_rollback" "$web_rollback" "$previous_revision"
 
 git switch --detach --no-overwrite-ignore "$revision"
 docker compose build community-api
@@ -67,6 +81,12 @@ docker compose build --build-arg "DEPLOY_REVISION=$revision" community-app
 verify_current_main_or_exit
 bash scripts/backup.sh
 docker compose up -d --no-build --pull never --wait --wait-timeout 180 community-api community-app
+
+read_running_images
+record_temp=$(mktemp "${deployment_record}.XXXXXX")
+trap 'rm -f -- "$record_temp"' EXIT
+printf '%s %s %s\n' "$revision" "$api_image" "$web_image" >"$record_temp"
+mv -f -- "$record_temp" "$deployment_record"
 
 expected_build_id=$(printf '%s' "$revision" | sha256sum)
 expected_build_id=${expected_build_id:0:10}
