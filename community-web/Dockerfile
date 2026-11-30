@@ -4,6 +4,7 @@ COPY community-web/package*.json ./
 RUN npm ci
 COPY community-web/ ./
 ARG VITE_API_BASE_URL=https://api.dvadsatjeden.org
+ARG DEPLOY_REVISION
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
