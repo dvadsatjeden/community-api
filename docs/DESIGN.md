@@ -16,7 +16,7 @@ Aktuálny návrh používa čiernu, bitcoinovú oranžovú a vecné slovenské t
 
 `community-web/public/og-community-v2.png` je používateľom schválená karta 1733 × 908 px. Zobrazuje komunitné stretnutia prepojené oranžovou bitcoinovou sieťou, motívy Slovenska a Česka a vecný popis aplikácie na čiernom pozadí. Ide o štylizovanú ilustráciu, nie geografickú mapu ani zoznam skutočných podujatí. Obrázok neobsahuje živé počty ani dátumy.
 
-Používateľ schválil tento návrh 24. 10. 2026. Finálny PNG je presná kópia schváleného výstupu vstavaného nástroja image_gen, bez ďalších vizuálnych úprav; zadanie je v `community-web/design/og-community-v2.prompt.txt`. Pri zmene návrhu použi nový názov PNG a aktualizuj oba odkazy v `index.html`, aby sa obnovili náhľady uložené sociálnymi sieťami. Veľké obrázky na zdieľanie sú vylúčené z PWA precache v `vite.config.ts`; náhľadové roboty ich načítajú priamo cez verejnú URL.
+Používateľ schválil tento návrh 24. 10. 2026. Finálny PNG je presná kópia schváleného výstupu vstavaného nástroja image_gen, bez ďalších vizuálnych úprav; zadanie je v `community-web/design/og-community-v2.prompt.txt`. Pri zmene návrhu použi nový názov podľa vzoru `og-community-*.png`, napríklad `og-community-v3.png`. Aktualizuj oba odkazy, `og:image` aj `twitter:image`, v `index.html`, aby sa obnovili náhľady uložené sociálnymi sieťami. Vzor `**/og-community-*.png` v `vite.config.ts` vylučuje tieto obrázky z PWA precache. Náhľadové roboty ich načítajú priamo cez verejnú URL.
 
 Open Graph a Twitter metadáta sú priamo v `index.html`, dostupné aj bez JavaScriptu. Odkazy na obrázok používajú absolútnu produkčnú URL. Návrh obrázka vyžaduje výslovné schválenie používateľom pred nasadením; samotný commit ani úspešné CI toto schválenie nenahrádzajú.
 
