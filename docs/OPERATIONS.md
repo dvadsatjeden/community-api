@@ -30,10 +30,12 @@ Pri prvom štarte sa staré JSON RSVP, nápady, komentáre, hlasy, push odbery a
 
 Job `Deploy production` v CI nasadzuje commit z `main` v `dvadsatjeden/community-api` po úspešných testoch API, webu a zostavení obrazov. Aktivuje sa repozitárovou premennou `ENABLE_PRODUCTION_DEPLOY=true`.
 
-1. Na serveri použi cestu ku koreňu existujúceho produkčného Compose projektu s `.env` a `data/`. Účet pre nasadenie potrebuje prístup k tomuto checkoutu a jeho Docker projektu. Skript používa Bash, Git, Docker Compose, `flock`, `curl`, `jq` a `sha256sum`.
-2. Nainštaluj `scripts/deploy-production.sh` ako spustiteľný súbor pod správou administrátora, napríklad do `/usr/local/bin/deploy-d21`. V `authorized_keys` účtu pre nasadenie pridaj vyhradený verejný kľúč s obmedzením `restrict,command="/usr/local/bin/deploy-d21 /srv/community-api"`. Nahraď `/srv/community-api` skutočnou cestou. Pri zmene skriptu aktualizuj aj nainštalovanú kópiu.
+1. Na serveri použi koreň existujúceho produkčného Compose projektu s `.env` a `data/`. Checkout aj `.env` spravuje root. Skript používa Bash, Git, Docker Compose, `sudo`, `flock`, `curl`, Python 3 a `sha256sum`.
+2. Nainštaluj `scripts/deploy-production.sh` ako spustiteľný súbor vlastnený rootom, napríklad do `/usr/local/bin/deploy-d21`. V `authorized_keys` účtu pre nasadenie pridaj vyhradený verejný kľúč s obmedzením `restrict,command="/usr/local/bin/deploy-d21 /opt/community-api"`. Skript overí formát požiadavky a spustí nasadenie cez `sudo -n`. Účet potrebuje povolenie spustiť tento skript ako root. Pri jeho zmene aktualizuj aj nainštalovanú kópiu.
 3. V GitHube vytvor prostredie `production` a povoľ vetvu `main`. V prostredí nastav premennú `PRODUCTION_SSH_TARGET` na `používateľ@host`, voliteľne `PRODUCTION_SSH_PORT`, a tajomstvá `PRODUCTION_SSH_KEY` a `PRODUCTION_SSH_KNOWN_HOSTS`. Záznam hostiteľského kľúča porovnaj s odtlačkom získaným od správcu servera. Produkčný `.env` patrí do existujúceho checkoutu na serveri.
 4. Po nastavení repozitárovej premennej `ENABLE_PRODUCTION_DEPLOY=true` spustí nasadenie najbližší push na `main`. V logu skontroluj commit, záložné tagy obrazov a potvrdenie očakávaného PWA buildu. Skript pred výmenou kontajnerov uloží SQLite zálohu a pri neúspešnej kontrole vráti chybu. Obnovu obrazov rieši správca podľa postupu nižšie.
+
+Ak checkout na serveri obsahuje commit mimo histórie aktuálneho `main`, skript sa zastaví pred zostavením obrazov. Pred prvým nasadením začleň požadované zmeny do `main` a over, že produkčný checkout ukazuje na jeho predka.
 
 ### Ručné nasadenie
 

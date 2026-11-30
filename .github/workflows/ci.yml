@@ -77,7 +77,7 @@ jobs:
           trap 'rm -rf -- "$ssh_files"' EXIT
           printf '%s\n' "$DEPLOY_KEY" >"$ssh_files/key"
           printf '%s\n' "$KNOWN_HOSTS" >"$ssh_files/known_hosts"
-          ssh -T -p "${DEPLOY_PORT:-22}" -i "$ssh_files/key" \
+          ssh -nT -p "${DEPLOY_PORT:-22}" -i "$ssh_files/key" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_files/known_hosts" \
             -- "$DEPLOY_TARGET" "deploy $GITHUB_SHA"

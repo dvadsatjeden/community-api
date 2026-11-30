@@ -3,6 +3,8 @@ set -euo pipefail
 
 if [[ $# == 1 && ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
   revision=${BASH_REMATCH[1]}
+  unset SSH_ORIGINAL_COMMAND
+  exec sudo -n -- "$0" "$1" "$revision"
 elif [[ $# == 2 && -z ${SSH_ORIGINAL_COMMAND:-} && $2 =~ ^[0-9a-f]{40}$ ]]; then
   revision=$2
 else
@@ -37,6 +39,13 @@ verify_current_main_or_exit() {
 
 verify_current_main_or_exit
 
+previous_revision=$(git rev-parse HEAD)
+if ! git merge-base --is-ancestor "$previous_revision" "$revision"; then
+  printf 'Deployment stopped. Checkout %s is outside the history of %s.\n' \
+    "$previous_revision" "$revision" >&2
+  exit 1
+fi
+
 api_container=$(docker compose ps --status running -q community-api)
 web_container=$(docker compose ps --status running -q community-app)
 if [[ -z $api_container || -z $web_container ]]; then
@@ -44,7 +53,6 @@ if [[ -z $api_container || -z $web_container ]]; then
   exit 1
 fi
 
-previous_revision=$(git rev-parse HEAD)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 api_rollback="community-api:rollback-$stamp"
 web_rollback="community-app:rollback-$stamp"
@@ -64,11 +72,15 @@ expected_build_id=$(printf '%s' "$revision" | sha256sum)
 expected_build_id=${expected_build_id:0:10}
 
 curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 10 \
-  https://api.dvadsatjeden.org/health | jq -e '.ok == true and .service == "community-api"' >/dev/null
+  https://api.dvadsatjeden.org/health | python3 -c '
+import json, sys
+health = json.load(sys.stdin)
+sys.exit(not (health.get("ok") is True and health.get("service") == "community-api"))
+'
 for attempt in {1..6}; do
   if curl --fail --silent --show-error --max-time 10 \
     https://app.dvadsatjeden.org/assets/community-app.version.json |
-    jq -e --arg id "$expected_build_id" '.buildId == $id' >/dev/null; then
+    python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("buildId") != sys.argv[1])' "$expected_build_id"; then
     printf 'Deployed %s (PWA build %s).\n' "$revision" "$expected_build_id"
     exit 0
   fi
