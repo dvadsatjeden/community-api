@@ -272,6 +272,13 @@ const App = (): ReactElement => {
   }, []);
 
   useLayoutEffect(() => {
+    const state = window.history.state;
+    if (window.location.pathname === "/" && view !== "liga" && state?.leagueExitView && state.leagueExitView !== view) {
+      window.history.replaceState({ ...state, leagueExitView: view }, "");
+    }
+  }, [view]);
+
+  useLayoutEffect(() => {
     if (window.__DVC_BOOT_TIMER != null) {
       window.clearTimeout(window.__DVC_BOOT_TIMER);
       window.__DVC_BOOT_TIMER = undefined;

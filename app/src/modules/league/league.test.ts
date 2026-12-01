@@ -8,12 +8,12 @@ const markdown = `title: Sezóna 2026/27
 | --- | --- | --- | --- | --- |
 | 1 | Les\\|Město | Praha | 1 | 21 |
 | 1 | Blesk | Žilina | 1 | 21 |
-
 ### Pokročilí
 
 | Pořadí | Tým | Město | Odehráno | Body |
 | --- | --- | --- | --- | --- |
 | 1 | Nakopnutí | Praha | 2 | 40 |
+Výsledky se průběžně doplňují.
 `;
 
 const event = (title: string, city: string, start = "2026-11-30T17:00:00.000Z") => ({
@@ -60,7 +60,10 @@ describe("BTC Liga", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the previous standings and rate limits retries after source format changes", async () => {
+  it.each([
+    "| 1 | Blesk | Žilina | 1 | ? |",
+    "| 1 | Blesk | Žilina | 1 | 21",
+  ])("keeps the previous standings and rate limits retries after a malformed row (%s)", async (malformedRow) => {
     let leaguePage = markdown;
     const fetch = vi.fn(async (url: string) => url.includes("raw.githubusercontent.com")
       ? new Response(leaguePage) : Response.json([]));
@@ -69,7 +72,7 @@ describe("BTC Liga", () => {
     const initial = await getLeague();
 
     vi.setSystemTime(new Date("2026-12-01T10:16:00Z"));
-    leaguePage = markdown.replace("| 1 | Blesk | Žilina | 1 | 21 |", "| 1 | Blesk | Žilina | 1 | ? |");
+    leaguePage = markdown.replace("| 1 | Blesk | Žilina | 1 | 21 |", malformedRow);
     expect(await getLeague()).toEqual({ ...initial, stale: true });
     expect(await getLeague()).toEqual({ ...initial, stale: true });
     expect(fetch).toHaveBeenCalledTimes(4);

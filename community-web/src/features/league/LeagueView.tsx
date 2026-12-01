@@ -67,16 +67,18 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
   useEffect(() => {
     if (!apiBaseUrl) return;
     const controller = new AbortController();
+    let latestRequest = 0;
     const refresh = async () => {
+      const request = ++latestRequest;
       try {
         const response = await fetch(`${apiBaseUrl}/v1/league`, { signal: controller.signal });
         if (!response.ok) throw new Error("League unavailable");
         const data = await response.json() as League;
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || request !== latestRequest) return;
         setLeague(data);
         setUnavailable(false);
       } catch {
-        if (!controller.signal.aborted) setUnavailable(true);
+        if (!controller.signal.aborted && request === latestRequest) setUnavailable(true);
       }
     };
     void refresh();

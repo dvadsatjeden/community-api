@@ -39,7 +39,7 @@ function readTable(lines: string[], title: string) {
   }
   const rows = [];
   for (const line of table.slice(2)) {
-    if (line.trim() === "") break;
+    if (!line.trimStart().startsWith("|")) break;
     rows.push(standing.parse(tableCells(line)));
   }
   return rows;
