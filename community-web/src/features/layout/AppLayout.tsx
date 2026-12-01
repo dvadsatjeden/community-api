@@ -1,7 +1,8 @@
 import type { ReactElement } from "react";
 import logoDvadsatjedenUrl from "../../app/logos/logo-dvadsatjeden.svg?url";
 
-export type AppView = "uvod" | "home" | "calendar" | "map" | "ideas" | "info";
+export type AppView = "uvod" | "home" | "calendar" | "map" | "ideas" | "info" | "liga";
+type MenuView = Exclude<AppView, "liga">;
 
 function BrandIdentity(): ReactElement {
   return <span className="dvcBrandIdentity">
@@ -17,9 +18,10 @@ const sections: Record<AppView, { label: string; title: string; description: str
   map: { label: "02 / Mapa", title: "Mapa komunít", description: "Lokálne bitcoin komunity a udalosti. Vyber miesto na mape alebo použi svoju polohu." },
   ideas: { label: "03 / Projekty", title: "Nápady a projekty", description: "Navrhni projekt, pridaj komentár alebo podpor nápad hlasom." },
   info: { label: "04 / Nastavenia", title: "Účet a nastavenia", description: "Správa účtu, záloha prístupu a nastavenie upozornení." },
+  liga: { label: "BTC Liga", title: "BTC Liga", description: "Tímová súťaž v bitcoinových kvízoch na Slovensku a v Česku." },
 };
 
-function NavigationIcon({ kind }: { kind: AppView }): ReactElement {
+function NavigationIcon({ kind }: { kind: MenuView }): ReactElement {
   const path = {
     uvod: "M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10",
     home: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h1m3 0h1m3 0h1m-9 4h1m3 0h1",
@@ -33,7 +35,7 @@ function NavigationIcon({ kind }: { kind: AppView }): ReactElement {
 
 type NavigationProps = { view: AppView; onNavigate: (view: AppView) => void; events: boolean; map: boolean; ideas: boolean };
 export function AppNavigation({ view, onNavigate, events, map, ideas }: NavigationProps): ReactElement {
-  const items: Array<{ view: AppView; label: string; show: boolean }> = [
+  const items: Array<{ view: MenuView; label: string; show: boolean }> = [
     { view: "uvod", label: "Úvod", show: true }, { view: "home", label: "Kalendár", show: events },
     { view: "map", label: "Mapa", show: map }, { view: "ideas", label: "Nápady", show: ideas }, { view: "info", label: "Nastavenia", show: true },
   ];
@@ -60,5 +62,6 @@ export function AppHeader({ view, hasAccount, onHome, onAccount }: { view: AppVi
 }
 
 export function PageIntro({ view }: { view: AppView }): ReactElement {
-  return <div className="dvcPageIntro"><p className="dvcEyebrow">{sections[view].label}</p><h1>{sections[view].title}</h1><p>{sections[view].description}</p></div>;
+  const section = sections[view];
+  return <div className="dvcPageIntro">{section.label !== section.title ? <p className="dvcEyebrow">{section.label}</p> : null}<h1>{section.title}</h1><p>{section.description}</p></div>;
 }

@@ -12,6 +12,7 @@ import { useCommunities, type Community } from "../features/communities/useCommu
 import { useRsvp } from "../features/rsvp/useRsvp";
 import { AppHeader, AppNavigation, PageIntro, type AppView } from "../features/layout/AppLayout";
 import { AtlasGraphic } from "../features/layout/AtlasHero";
+import { LeagueView } from "../features/league/LeagueView";
 import { derivedAccountToPersisted, persistedToDerived, loadAccountFromStorage, saveAccountToStorage, idbGetAccount, idbSetAccount } from "../features/account/accountStorage";
 import logoMempoolUrl from "./logos/logo-mempool.svg?url";
 import logoBtcmapUrl from "./logos/logo-btcmap.svg?url";
@@ -75,6 +76,7 @@ const TOOLS: Array<{ name: string; desc: string; url: string; emoji: string; log
 
 const emptyCounts = (): RsvpCounts => ({ going: 0, maybe: 0, not_going: 0 });
 const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:3021" : "https://api.dvadsatjeden.org");
+const isLeaguePath = () => /^\/liga\/?$/.test(window.location.pathname);
 
 const resolveCommunityAppVersionCheckUrl = (): string => new URL("/assets/community-app.version.json", window.location.origin).href;
 
@@ -246,12 +248,28 @@ const App = (): ReactElement => {
   const [detailEvent, setDetailEvent] = useState<EventItem | null>(null);
   const [communityDetail, setCommunityDetail] = useState<Community | null>(null);
   const [geoLocating, setGeoLocating] = useState(false);
-  const [view, setView] = useState<ViewName>("uvod");
+  const [view, setView] = useState<ViewName>(() => isLeaguePath() ? "liga" : "uvod");
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const mapMarkersRef = useRef<L.Marker[]>([]);
   const communitiesMarkersRef = useRef<L.Marker[]>([]);
   const userMarkerRef = useRef<L.Marker | null>(null);
+
+  const navigate = (next: ViewName) => {
+    if (isLeaguePath()) window.history.pushState({ leagueExitView: next }, "", "/");
+    setView(next);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      if (isLeaguePath()) setView("liga");
+      else if (event.state?.leagueExitView) setView(event.state.leagueExitView);
+      else setView(current => current === "liga" ? "uvod" : current);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useLayoutEffect(() => {
     if (window.__DVC_BOOT_TIMER != null) {
@@ -450,7 +468,7 @@ const App = (): ReactElement => {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("event");
     const selected = events.find(event => event.id === id);
-    if (selected) { setView("home"); setDetailEvent(selected); }
+    if (selected && !isLeaguePath()) { setView("home"); setDetailEvent(selected); }
   }, [events]);
 
   useEffect(() => {
@@ -786,8 +804,9 @@ const App = (): ReactElement => {
     <div className="dvc">
       <a href="#dvc-main" className="dvcSkipLink">Preskočiť na obsah</a>
       <main className="dvcShell" id="dvc-main">
-        <AppHeader view={view} hasAccount={!!account} onHome={() => setView("uvod")} onAccount={() => setIsAccountModalOpen(true)} />
+        <AppHeader view={view} hasAccount={!!account} onHome={() => navigate("uvod")} onAccount={() => setIsAccountModalOpen(true)} />
         {view !== "uvod" ? <PageIntro view={view} /> : null}
+        {view === "liga" ? <LeagueView apiBaseUrl={apiBaseUrl} /> : null}
         {(view === "home" || view === "calendar") && eventsFeature ? (
           <div className="dvcAgendaSwitch" aria-label="Zobrazenie udalostí">
             <button type="button" aria-pressed={view === "home"} onClick={() => setView("home")}>Podrobný prehľad</button>
@@ -965,6 +984,7 @@ const App = (): ReactElement => {
                 <div className="dvcAtlasActions">
                   {eventsFeature ? <button type="button" className="dvcBtn dvcBtnPrimary" onClick={() => setView("home")}>Otvoriť kalendár <span aria-hidden="true">↗</span></button> : null}
                   {mapFeature ? <button type="button" className="dvcTextButton" onClick={() => setView("map")}>Zobraziť mapu <span aria-hidden="true">→</span></button> : null}
+                  <a className="dvcBtn dvcBtnGhost" href="/liga">BTC Liga <span aria-hidden="true">↗</span></a>
                 </div>
               </div>
               <div className="dvcAtlasGraphic"><AtlasGraphic communities={communitySync ? communities.length : null} events={eventsLoading || eventsError ? null : events.length} lastSync={communitySync?.lastSuccessAt ?? null} accountReady={!!account} /></div>
@@ -1592,7 +1612,7 @@ const App = (): ReactElement => {
         ) : null}
       </main>
 
-      <AppNavigation view={view} events={eventsFeature} map={mapFeature} ideas={ideasFeature} onNavigate={next => { setView(next); window.scrollTo({ top: 0, behavior: "auto" }); }} />
+      <AppNavigation view={view} events={eventsFeature} map={mapFeature} ideas={ideasFeature} onNavigate={navigate} />
     </div>
   );
 };

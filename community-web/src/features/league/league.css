@@ -1,0 +1,60 @@
+.dvcLeague {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+}
+
+.dvcLeagueLinks, .dvcLeagueCities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dvcLeague h2 { margin: 0 0 5px; }
+.dvcLeague h3 { margin: 24px 0 9px; }
+
+.dvcLeagueCities {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.dvcLeagueCities li {
+  padding: 5px 10px;
+  border: 1px solid var(--dvc-border);
+  border-radius: 6px;
+  background: var(--dvc-surface);
+  font-size: .85rem;
+}
+
+.dvcLeagueTableWrap {
+  overflow: auto;
+  border: 1px solid var(--dvc-border);
+  border-radius: 8px;
+}
+
+.dvcLeagueTableWrap:focus-visible { outline: 2px solid #f7931a; outline-offset: 3px; }
+
+.dvcLeagueTable {
+  width: 100%;
+  min-width: 18rem;
+  border-collapse: collapse;
+  background: var(--dvc-surface);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dvcLeagueTable th, .dvcLeagueTable td {
+  padding: 9px clamp(6px, 2vw, 16px);
+  text-align: left;
+  border-bottom: 1px solid var(--dvc-border);
+}
+
+.dvcLeagueTable thead {
+  color: var(--dvc-muted);
+  background: var(--dvc-surface-2);
+}
+
+.dvcLeagueTable :is(th, td):last-child { text-align: right; }
+.dvcLeagueTable td:last-child { color: #ffba67; font-weight: 700; }
+.dvcLeagueTable tbody tr:last-child > * { border-bottom: 0; }

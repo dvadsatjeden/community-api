@@ -26,6 +26,12 @@ Events are imported from the configured comma-separated `EVENTS_SOURCE_URL` endp
 
 `SyncStatus = { lastRunAt: ISO|null, lastSuccessAt: ISO|null, lastError: string|null, recordsImported: number }`.
 
+## BTC League
+
+`GET /v1/league` returns `{ season, standings: { beginners, advanced }, cities, checkedAt, stale, calendarStale }`. Each standing includes `rank`, `team`, `city`, `rounds` and `points`. Ranks and ties come from the organizer's public [league page source](https://github.com/jednadvacetorg/website/blob/master/content/pages/liga.md). The city list combines the standings and entries explicitly named BTC Liga in the organizer's [calendar API](https://jednadvacet.org/api/events?community=all) for that season.
+
+Requests reuse a SQLite snapshot for 15 minutes. An unavailable or unrecognized standings source leaves the last snapshot available with `stale: true`. Without a snapshot, the API returns `502` and `league_source_unavailable`. If the calendar is unavailable, the response sets `calendarStale: true` and retains calendar cities from the last snapshot for the same season.
+
 ## Communities: authoritative source API
 
 Configure `COMMUNITIES_SOURCE_URL` with the upstream endpoint. Default: `https://www.dvadsatjeden.org/wp-json/community-map/v1/communities`, provided by `integrations/wordpress/community-source.php`. The old app plugin's `/wp-json/dvadsatjeden/v1/communities` remains a temporary compatible source until the independent exporter is installed.
