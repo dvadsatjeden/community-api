@@ -51,3 +51,33 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t community-api-check ./app
       - run: docker build -f community-web/Dockerfile -t community-web-check .
+
+  deploy:
+    name: Deploy production
+    if: github.repository == 'dvadsatjeden/community-api' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_DEPLOY == 'true'
+    needs: [test-api, test-web, containers]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - name: Deploy the commit checked by CI
+        env:
+          DEPLOY_TARGET: ${{ vars.PRODUCTION_SSH_TARGET }}
+          DEPLOY_PORT: ${{ vars.PRODUCTION_SSH_PORT }}
+          DEPLOY_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_TARGET:?Configure PRODUCTION_SSH_TARGET}"
+          : "${DEPLOY_KEY:?Configure PRODUCTION_SSH_KEY}"
+          : "${KNOWN_HOSTS:?Configure PRODUCTION_SSH_KNOWN_HOSTS}"
+          umask 077
+          ssh_files=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_files"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" >"$ssh_files/key"
+          printf '%s\n' "$KNOWN_HOSTS" >"$ssh_files/known_hosts"
+          ssh -nT -p "${DEPLOY_PORT:-22}" -i "$ssh_files/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_files/known_hosts" \
+            -- "$DEPLOY_TARGET" "deploy $GITHUB_SHA"

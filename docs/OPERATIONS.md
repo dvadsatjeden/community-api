@@ -26,6 +26,19 @@ Pri prvom štarte sa staré JSON RSVP, nápady, komentáre, hlasy, push odbery a
 
 ## Nasadenie
 
+### Automatické nasadenie z GitHub Actions
+
+Job `Deploy production` v CI nasadzuje commit z `main` v `dvadsatjeden/community-api` po úspešných testoch API, webu a zostavení obrazov. Aktivuje sa repozitárovou premennou `ENABLE_PRODUCTION_DEPLOY=true`.
+
+1. Na serveri použi koreň existujúceho produkčného Compose projektu s `.env` a `data/`. Checkout aj `.env` spravuje root. Skript používa Bash, Git, Docker Compose, `sudo`, `flock`, `curl`, Python 3 a `sha256sum`.
+2. Nainštaluj `scripts/deploy-production.sh` ako spustiteľný súbor vlastnený rootom, napríklad do `/usr/local/bin/deploy-d21`. V `authorized_keys` účtu pre nasadenie pridaj vyhradený verejný kľúč s obmedzením `restrict,command="/usr/local/bin/deploy-d21 /opt/community-api"`. Skript overí formát požiadavky a spustí nasadenie cez `sudo -n`. Účet potrebuje povolenie spustiť tento skript ako root. Pri jeho zmene aktualizuj aj nainštalovanú kópiu.
+3. V GitHube vytvor prostredie `production` a povoľ vetvu `main`. V prostredí nastav premennú `PRODUCTION_SSH_TARGET` na `používateľ@host`, voliteľne `PRODUCTION_SSH_PORT`, a tajomstvá `PRODUCTION_SSH_KEY` a `PRODUCTION_SSH_KNOWN_HOSTS`. Záznam hostiteľského kľúča porovnaj s odtlačkom získaným od správcu servera. Produkčný `.env` patrí do existujúceho checkoutu na serveri.
+4. Po nastavení repozitárovej premennej `ENABLE_PRODUCTION_DEPLOY=true` spustí nasadenie najbližší push na `main`. V logu skontroluj commit, záložné tagy obrazov a potvrdenie očakávaného PWA buildu. Skript pred výmenou kontajnerov uloží SQLite zálohu a pri neúspešnej kontrole vráti chybu. Obnovu obrazov rieši správca podľa postupu nižšie.
+
+Ak checkout na serveri obsahuje commit mimo histórie aktuálneho `main`, skript sa zastaví pred zostavením obrazov. Pred prvým nasadením začleň požadované zmeny do `main` a over, že produkčný checkout ukazuje na jeho predka.
+
+### Ručné nasadenie
+
 ```bash
 docker compose build
 docker compose up -d --wait
@@ -64,5 +77,7 @@ Skript overí integritu, verziu schémy a cudzie kľúče. Potom zastav API, zme
 ## Návrat verzie
 
 Pred deployom označ aktuálne obrazy stabilnými rollback tagmi a uchovaj príslušný Compose/env súbor. Nové obrazy stavaj pred výmenou kontajnerov. Pri chybe nasadenia obnov staré obrazy a konfiguráciu, potom vytvor kontajnery znovu. SQLite migrácia má `user_version`; aplikácia odmietne novšiu neznámu schému. Pri budúcich zmenách schémy treba návrat databázy plánovať osobitne, nie iba prepnúť obraz.
+
+Automatické nasadenie vypíše tagy oboch pôvodných obrazov. Po úspešnom štarte cez Compose uloží revíziu a ID oboch obrazov do metadát lokálneho Gitu. Pri ďalšom nasadení priradí túto revíziu záložným tagom, ak sa zhodujú obe ID. Pri prvom nasadení alebo pri odlišnej dvojici obrazov vypíše `unknown`. Na návrat použi overenú Compose konfiguráciu príslušnej verzie a v dočasnom override nastav `image` pre obe služby na vypísané tagy. Z rovnakého projektu spusti `docker compose -f docker-compose.yml -f rollback.yml up -d --no-build --pull never --wait` a over API aj verejný PWA build.
 
 Pri tejto migrácii pôvodná aplikácia naďalej vie používať nezmenené JSON súbory. Zápisy vykonané po prechode do SQLite by sa pri návrate k starej aplikácii nepreniesli; preto ich treba pred návratom exportovať alebo obnoviť vhodnú zálohu.
