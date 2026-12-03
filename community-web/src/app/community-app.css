@@ -104,6 +104,23 @@ body { margin: 0; background: #08090b; }
 .dvcAtlasTitle em { color: var(--dvc-btc); font-weight: inherit; font-style: normal; }
 .dvcAtlasLead { margin: 0; max-width: 51ch; color: var(--dvc-muted); font-size: .94rem; line-height: 1.75; }
 .dvcAtlasActions { display: flex; flex-wrap: wrap; align-items: center; gap: 17px; margin-top: 25px; }
+.dvcLeaguePromo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 28rem;
+  margin-top: 20px;
+  padding: 4px 16px;
+  border: 1px solid #845620;
+  border-radius: 10px;
+  background: var(--dvc-btc-dim);
+  color: var(--dvc-ink);
+  text-decoration: none;
+}
+.dvcLeaguePromo:hover { border-color: var(--dvc-btc); background: #302316; }
+.dvcLeaguePromo strong { display: block; font-size: 1.15rem; }
+.dvcLeaguePromo small { display: block; color: var(--dvc-muted); font-size: .84rem; }
+.dvcLeaguePromoArrow { margin-left: auto; color: var(--dvc-btc); font-size: 1.35rem; }
 .dvcAtlasGraphic { position: relative; display: flex; align-items: stretch; justify-content: center; min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: transparent; border: 0; border-radius: 0; color: var(--dvc-ink); }
 /* Operational context only: no fabricated market or network metrics. */
 .dvcSystemPanel { width: 100%; padding: 23px; border: 1px solid #34302a; border-radius: 10px; background: #111317; }
