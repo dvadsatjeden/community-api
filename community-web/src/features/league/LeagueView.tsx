@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cityKey, isSlovakCity, rankByPoints, type Standing } from "./standings";
+import { LeagueRewards, REWARDS_SEASON } from "./LeagueRewards";
 import "./league.css";
 
 const REFRESH_INTERVAL = 5 * 60_000;
@@ -71,9 +72,10 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
   const [slovakOnly, setSlovakOnly] = useState(false);
   const [selectedCity, setSelectedCity] = useState("");
   const cities = (league?.cities ?? []).filter(city => !slovakOnly || isSlovakCity(city));
-  const activeCity = cities.some(city => cityKey(city) === selectedCity) ? selectedCity : "";
+  const activeCity = cities.find(city => cityKey(city) === selectedCity);
+  const allCitiesLabel = slovakOnly ? "Všetky slovenské mestá" : "Všetky mestá";
   const matchesCity = (city: string) =>
-    (!slovakOnly || isSlovakCity(city)) && (!activeCity || cityKey(city) === activeCity);
+    (!slovakOnly || isSlovakCity(city)) && (!activeCity || cityKey(city) === cityKey(activeCity));
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -109,40 +111,44 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
   return (
     <div className="dvcLeague">
       <div className="dvcLeagueLinks">
-        <a className="dvcBtn dvcBtnGhost" href={SOURCE_URL}>Oficiálna stránka Ligy <span aria-hidden="true">↗</span></a>
-        <a className="dvcBtn dvcBtnGhost" href={CALENDAR_URL}>Kalendár organizátora <span aria-hidden="true">↗</span></a>
+        <a className="dvcBtn dvcBtnGhost" href={SOURCE_URL}>Stránka Ligy <span aria-hidden="true">↗</span></a>
+        <a className="dvcBtn dvcBtnGhost" href={CALENDAR_URL}>Kalendár Ligy <span aria-hidden="true">↗</span></a>
       </div>
       {!league ? (
         <p className="dvcEmpty" role="status">{unavailable ? "Výsledky sa nepodarilo načítať. Skús oficiálnu stránku Ligy." : "Načítavam výsledky Ligy…"}</p>
       ) : (
         <>
-          <section aria-labelledby="league-cities">
-            <h2 id="league-cities">Zapojené mestá</h2>
-            <p className="dvcMuted">{league.calendarStale
-              ? "Kalendár je momentálne nedostupný. Zobrazené sú posledné dostupné mestá."
-              : "Mestá uvedené vo výsledkoch alebo v kalendári Ligy."}</p>
-            <label className="dvcLeagueCountryFilter">
-              <input type="checkbox" checked={slovakOnly} onChange={event => {
-                setSlovakOnly(event.target.checked);
-                setSelectedCity("");
-              }} />
-              Len slovenské mestá
-            </label>
-            {cities.length ? (
-              <ul className="dvcLeagueCities" role="list">
-                <li><button type="button" aria-pressed={!activeCity} onClick={() => setSelectedCity("")}>
-                  {slovakOnly ? "Všetky slovenské mestá" : "Všetky mestá"}
-                </button></li>
-                {cities.map(city => {
-                  const key = cityKey(city);
-                  return <li key={key}><button type="button" aria-pressed={activeCity === key}
-                    onClick={() => setSelectedCity(key)}><CityName city={city} /></button></li>;
-                })}
-              </ul>
-            ) : <p className="dvcMuted">{slovakOnly
-              ? "V tejto sezóne zatiaľ nie sú uvedené slovenské mestá."
-              : "Zatiaľ nie sú zverejnené žiadne mestá."}</p>}
-          </section>
+          <details className="dvcLeagueFilter">
+            <summary>
+              <strong>Filtrovať podľa mesta</strong>
+              <span>{activeCity ?? allCitiesLabel}</span>
+            </summary>
+            <div className="dvcLeagueFilterBody">
+              <label className="dvcLeagueCountryFilter">
+                <input type="checkbox" checked={slovakOnly} onChange={event => {
+                  setSlovakOnly(event.target.checked);
+                  setSelectedCity("");
+                }} />
+                Len slovenské mestá
+              </label>
+              <label className="dvcLeagueCitySelect">
+                Mesto
+                <select value={activeCity ? cityKey(activeCity) : ""} disabled={!cities.length}
+                  onChange={event => setSelectedCity(event.target.value)}>
+                  <option value="">{allCitiesLabel}</option>
+                  {cities.map(city => <option key={cityKey(city)} value={cityKey(city)}>
+                    {city}{isSlovakCity(city) ? " (SK)" : ""}
+                  </option>)}
+                </select>
+              </label>
+              {!cities.length && <p className="dvcMuted">{slovakOnly
+                ? "V tejto sezóne zatiaľ nie sú uvedené slovenské mestá."
+                : "Zatiaľ nie sú zverejnené žiadne mestá."}</p>}
+            </div>
+          </details>
+          {league.calendarStale && <p className="dvcMuted" role="status">
+            Kalendár je momentálne nedostupný. Zobrazené sú posledné dostupné mestá.
+          </p>}
           <section aria-labelledby="league-standings">
             <h2 id="league-standings">Poradie podľa bodov</h2>
             <p className="dvcMuted">Sezóna {league.season} <span aria-hidden="true">·</span> Zo zdroja načítané <time dateTime={league.checkedAt}>{checkedAtFormat.format(new Date(league.checkedAt))}</time></p>
@@ -153,6 +159,7 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
           </section>
         </>
       )}
+      {(!league || league.season === REWARDS_SEASON) && <LeagueRewards />}
     </div>
   );
 }

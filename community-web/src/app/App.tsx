@@ -12,6 +12,7 @@ import { useCommunities, type Community } from "../features/communities/useCommu
 import { useRsvp } from "../features/rsvp/useRsvp";
 import { AppHeader, AppNavigation, PageIntro, type AppView } from "../features/layout/AppLayout";
 import { AtlasGraphic } from "../features/layout/AtlasHero";
+import leagueLogo from "../features/league/btc-liga.svg";
 import { LeagueView } from "../features/league/LeagueView";
 import { derivedAccountToPersisted, persistedToDerived, loadAccountFromStorage, saveAccountToStorage, idbGetAccount, idbSetAccount } from "../features/account/accountStorage";
 import logoMempoolUrl from "./logos/logo-mempool.svg?url";
@@ -991,8 +992,12 @@ const App = (): ReactElement => {
                 <div className="dvcAtlasActions">
                   {eventsFeature ? <button type="button" className="dvcBtn dvcBtnPrimary" onClick={() => setView("home")}>Otvoriť kalendár <span aria-hidden="true">↗</span></button> : null}
                   {mapFeature ? <button type="button" className="dvcTextButton" onClick={() => setView("map")}>Zobraziť mapu <span aria-hidden="true">→</span></button> : null}
-                  <a className="dvcBtn dvcBtnGhost" href="/liga">BTC Liga <span aria-hidden="true">↗</span></a>
                 </div>
+                <a className="dvcLeaguePromo" href="/liga">
+                  <img src={leagueLogo} alt="" width="44" height="66" />
+                  <span><strong>BTC Liga</strong><small>Výsledky bitcoinových kvízov</small></span>
+                  <span className="dvcLeaguePromoArrow" aria-hidden="true">→</span>
+                </a>
               </div>
               <div className="dvcAtlasGraphic"><AtlasGraphic communities={communitySync ? communities.length : null} events={eventsLoading || eventsError ? null : events.length} lastSync={communitySync?.lastSuccessAt ?? null} accountReady={!!account} /></div>
               <div className="dvcAtlasStats" aria-label="Aktuálne údaje">
