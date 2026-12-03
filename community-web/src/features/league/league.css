@@ -62,15 +62,29 @@
   padding: 12px 14px 16px;
   border-top: 1px solid var(--dvc-border);
 }
-.dvcLeagueCitySelect { display: grid; gap: 4px; max-width: 26rem; }
-.dvcLeagueCitySelect select {
-  width: 100%;
+.dvcLeagueCities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.dvcLeagueCities button {
   min-height: 44px;
-  padding: 6px 10px;
+  max-width: 100%;
+  padding: 6px 12px;
   border: 1px solid var(--dvc-border-strong);
   border-radius: 6px;
   background: var(--dvc-surface-2);
   color: inherit;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.dvcLeagueCities button:hover { border-color: var(--dvc-btc); }
+.dvcLeagueCities button[aria-pressed="true"] {
+  border-color: var(--dvc-btc);
+  background: var(--dvc-btc-dim);
+  color: #ffba67;
+  font-weight: 700;
 }
 
 .dvcLeagueCountryFilter {

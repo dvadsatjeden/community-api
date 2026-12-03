@@ -131,17 +131,19 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
                 }} />
                 Len slovenské mestá
               </label>
-              <label className="dvcLeagueCitySelect">
-                Mesto
-                <select value={activeCity ? cityKey(activeCity) : ""} disabled={!cities.length}
-                  onChange={event => setSelectedCity(event.target.value)}>
-                  <option value="">{allCitiesLabel}</option>
-                  {cities.map(city => <option key={cityKey(city)} value={cityKey(city)}>
-                    {city}{isSlovakCity(city) ? " (SK)" : ""}
-                  </option>)}
-                </select>
-              </label>
-              {!cities.length && <p className="dvcMuted">{slovakOnly
+              {cities.length ? (
+                <div className="dvcLeagueCities" role="group" aria-label="Výber mesta">
+                  <button type="button" aria-pressed={!activeCity} onClick={() => setSelectedCity("")}>
+                    {allCitiesLabel}
+                  </button>
+                  {cities.map(city => (
+                    <button type="button" key={cityKey(city)} aria-pressed={city === activeCity}
+                      onClick={() => setSelectedCity(cityKey(city))}>
+                      <CityName city={city} />
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="dvcMuted">{slovakOnly
                 ? "V tejto sezóne zatiaľ nie sú uvedené slovenské mestá."
                 : "Zatiaľ nie sú zverejnené žiadne mestá."}</p>}
             </div>

@@ -469,12 +469,40 @@ body { margin: 0; background: #08090b; }
 /* Persistent feedback */
 .dvcToast { position: fixed; z-index: 1200; left: calc(50% + 118px); bottom: 25px; transform: translateX(-50%); max-width: min(540px, calc(100vw - 32px)); padding: 12px 17px; border: 1px solid #2c323b; border-radius: 8px; background: #111317; box-shadow: 0 8px 30px #00000026; text-align: center; }
 .dvcToast .dvcPill { background: transparent; border: 0; padding: 0; font-size: .79rem; }
-.dvcUpdateBanner { position: fixed; z-index: 900; left: calc(236px + 25px); right: 25px; bottom: 22px; display: flex; align-items: center; gap: 14px; max-width: 940px; margin: 0 auto; padding: 17px 20px; border: 1px solid #2c323b; border-radius: 10px; background: #111317; box-shadow: 0 9px 25px #00000026; color: #f2f4f7; }
-.dvcUpdateBanner > svg { width: 25px; height: 25px; flex-shrink: 0; }
-.dvcUpdateBannerText { flex: 1; font-size: .79rem; line-height: 1.6; }
-.dvcUpdateBannerText strong { color: #f2f4f7; }
-.dvcUpdateBannerBtn { min-height: 39px; padding: 9px 14px; border: 1px solid #f7931a; border-radius: 8px; background: #f7931a; color: #11100d; font-size: .76rem; font-weight: 650; white-space: nowrap; }
-.dvcUpdateBannerBtn:hover { background: #ffb453; }
+.dvcUpdateBanner {
+  position: fixed;
+  z-index: 900;
+  left: calc(236px + 25px);
+  right: 25px;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100% - 286px);
+  margin-inline: auto;
+  padding: 12px 16px;
+  border: 1px solid #ffc477;
+  border-radius: 12px;
+  background: var(--dvc-btc);
+  box-shadow: 0 6px 24px #0009;
+  color: #18120b;
+}
+.dvcUpdateBanner > svg { width: 24px; height: 24px; flex: none; }
+.dvcUpdateBannerText { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.dvcUpdateBannerBtn {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #18120b;
+  color: #fff;
+  font-size: .88rem;
+  font-weight: 700;
+}
+.dvcUpdateBannerBtn:hover { background: #392919; }
+.dvc .dvcUpdateBannerBtn:focus-visible { outline-color: #18120b; }
 @keyframes dvcCompass { to { transform: rotate(360deg); } }
 
 /* Compact desktop and tablets */
@@ -534,7 +562,7 @@ body { margin: 0; background: #08090b; }
   .dvcHomeCommunity { padding: 23px; }
   .dvcHomeCommunity :is(h2, h3) { font-size: 1.4rem; }
   .dvcToast { bottom: calc(89px + env(safe-area-inset-bottom)); left: 50%; }
-  .dvcUpdateBanner { left: 15px; right: 15px; bottom: calc(87px + env(safe-area-inset-bottom)); }
+  .dvcUpdateBanner { left: 15px; right: 15px; max-width: calc(100% - 30px); bottom: calc(87px + env(safe-area-inset-bottom)); }
   .dvcMapViewWrapper { height: calc(100dvh - 240px); min-height: 520px; }
 }
 @media (max-width: 650px) {
@@ -630,10 +658,8 @@ body { margin: 0; background: #08090b; }
   .dvcSeedNum { flex-basis: 12px; font-size: .57rem; }
   .dvcSeedWord { font-size: .65rem; }
   .dvcNostrMethodCard, .dvcNostrMethodBlock { padding: 17px; }
-  .dvcUpdateBanner { align-items: flex-start; gap: 10px; padding: 14px; }
-  .dvcUpdateBannerText { font-size: .72rem; }
-  .dvcUpdateBanner > svg { display: none; }
-  .dvcUpdateBannerBtn { font-size: .7rem; min-height: 37px; padding: 8px 10px; }
+  .dvcUpdateBanner { gap: 10px; padding: 10px 12px; }
+  .dvcUpdateBanner > svg { width: 20px; height: 20px; }
   .dvcToast { max-width: calc(100vw - 30px); width: max-content; padding: 12px; }
   .dvcLightbox { padding: 15px; }
 }
