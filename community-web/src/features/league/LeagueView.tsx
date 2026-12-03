@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cityKey, isSlovakCity, rankByPoints, type Standing } from "./standings";
 import "./league.css";
 
 const REFRESH_INTERVAL = 5 * 60_000;
@@ -10,7 +11,6 @@ const checkedAtFormat = new Intl.DateTimeFormat("sk-SK", {
   timeZone: "Europe/Bratislava",
 });
 
-type Standing = { rank: number; team: string; city: string; rounds: number; points: number };
 type League = {
   season: string;
   standings: { beginners: Standing[]; advanced: Standing[] };
@@ -20,16 +20,25 @@ type League = {
   calendarStale: boolean;
 };
 
-function StandingsTable({ title, rows }: { title: string; rows: Standing[] }) {
+function CityName({ city }: { city: string }) {
+  return <>{city}{isSlovakCity(city) && <span className="dvcLeagueCountry" aria-label="Slovensko">SK</span>}</>;
+}
+
+function StandingsTable({ title, rows, matchesCity }: {
+  title: string;
+  rows: Standing[];
+  matchesCity: (city: string) => boolean;
+}) {
+  const visible = rankByPoints(rows).filter(row => matchesCity(row.city));
   return (
     <section className="dvcLeagueCategory" aria-label={title}>
       <h3>{title}</h3>
-      {rows.length ? (
+      {visible.length ? (
         <div className="dvcLeagueTableWrap" tabIndex={0} role="region" aria-label={`Poradie · ${title}`}>
           <table className="dvcLeagueTable" aria-label={title}>
             <thead>
               <tr>
-                <th scope="col">Por.</th>
+                <th scope="col">Miesto</th>
                 <th scope="col">Tím</th>
                 <th scope="col">Mesto</th>
                 <th scope="col">Kolá</th>
@@ -37,11 +46,11 @@ function StandingsTable({ title, rows }: { title: string; rows: Standing[] }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ rank, team, city, rounds, points }) => (
+              {visible.map(({ pointsRank, team, city, rounds, points }) => (
                 <tr key={JSON.stringify([team, city])}>
-                  <td>{rank}</td>
+                  <td>{pointsRank}.</td>
                   <th scope="row">{team}</th>
-                  <td>{city}</td>
+                  <td><CityName city={city} /></td>
                   <td>{rounds}</td>
                   <td>{points}</td>
                 </tr>
@@ -49,7 +58,9 @@ function StandingsTable({ title, rows }: { title: string; rows: Standing[] }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="dvcMuted">V tejto kategórii zatiaľ nie sú zverejnené výsledky.</p>}
+      ) : <p className="dvcMuted">{rows.length
+        ? "Pre vybrané mestá zatiaľ v tejto kategórii nie sú výsledky."
+        : "V tejto kategórii zatiaľ nie sú zverejnené výsledky."}</p>}
     </section>
   );
 }
@@ -57,6 +68,12 @@ function StandingsTable({ title, rows }: { title: string; rows: Standing[] }) {
 export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
   const [league, setLeague] = useState<League | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [slovakOnly, setSlovakOnly] = useState(false);
+  const [selectedCity, setSelectedCity] = useState("");
+  const cities = (league?.cities ?? []).filter(city => !slovakOnly || isSlovakCity(city));
+  const activeCity = cities.some(city => cityKey(city) === selectedCity) ? selectedCity : "";
+  const matchesCity = (city: string) =>
+    (!slovakOnly || isSlovakCity(city)) && (!activeCity || cityKey(city) === activeCity);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -104,18 +121,35 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
             <p className="dvcMuted">{league.calendarStale
               ? "Kalendár je momentálne nedostupný. Zobrazené sú posledné dostupné mestá."
               : "Mestá uvedené vo výsledkoch alebo v kalendári Ligy."}</p>
-            {league.cities.length ? (
+            <label className="dvcLeagueCountryFilter">
+              <input type="checkbox" checked={slovakOnly} onChange={event => {
+                setSlovakOnly(event.target.checked);
+                setSelectedCity("");
+              }} />
+              Len slovenské mestá
+            </label>
+            {cities.length ? (
               <ul className="dvcLeagueCities" role="list">
-                {league.cities.map(city => <li key={city}>{city}</li>)}
+                <li><button type="button" aria-pressed={!activeCity} onClick={() => setSelectedCity("")}>
+                  {slovakOnly ? "Všetky slovenské mestá" : "Všetky mestá"}
+                </button></li>
+                {cities.map(city => {
+                  const key = cityKey(city);
+                  return <li key={key}><button type="button" aria-pressed={activeCity === key}
+                    onClick={() => setSelectedCity(key)}><CityName city={city} /></button></li>;
+                })}
               </ul>
-            ) : <p className="dvcMuted">Zatiaľ nie sú zverejnené žiadne mestá.</p>}
+            ) : <p className="dvcMuted">{slovakOnly
+              ? "V tejto sezóne zatiaľ nie sú uvedené slovenské mestá."
+              : "Zatiaľ nie sú zverejnené žiadne mestá."}</p>}
           </section>
           <section aria-labelledby="league-standings">
-            <h2 id="league-standings">Priebežné poradie</h2>
+            <h2 id="league-standings">Poradie podľa bodov</h2>
             <p className="dvcMuted">Sezóna {league.season} <span aria-hidden="true">·</span> Zo zdroja načítané <time dateTime={league.checkedAt}>{checkedAtFormat.format(new Date(league.checkedAt))}</time></p>
             {unavailable || league.stale ? <p className="dvcMuted" role="status">Aktualizácia je momentálne nedostupná. Zobrazené sú posledné dostupné výsledky.</p> : null}
-            <StandingsTable title="Nováčikovia" rows={league.standings.beginners} />
-            <StandingsTable title="Pokročilí" rows={league.standings.advanced} />
+            <p className="dvcMuted">Tímy s rovnakým počtom bodov sa delia o miesto. Ďalšia bodová skupina je o jedno miesto nižšie. Miesto platí pre celú kategóriu aj pri výbere mesta.</p>
+            <StandingsTable title="Nováčikovia" rows={league.standings.beginners} matchesCity={matchesCity} />
+            <StandingsTable title="Pokročilí" rows={league.standings.advanced} matchesCity={matchesCity} />
           </section>
         </>
       )}

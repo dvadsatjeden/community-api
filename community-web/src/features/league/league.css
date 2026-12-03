@@ -19,12 +19,40 @@
   list-style: none;
 }
 
-.dvcLeagueCities li {
-  padding: 5px 10px;
+.dvcLeagueCities button {
+  padding: 6px 10px;
   border: 1px solid var(--dvc-border);
   border-radius: 6px;
   background: var(--dvc-surface);
+  color: inherit;
+  font: inherit;
   font-size: .85rem;
+  cursor: pointer;
+}
+
+.dvcLeagueCities button:hover,
+.dvcLeagueCities button[aria-pressed="true"] { border-color: #f7931a; }
+.dvcLeagueCities button[aria-pressed="true"] { color: #ffba67; background: #2b2014; }
+.dvcLeagueCities button:focus-visible { outline: 2px solid #f7931a; outline-offset: 3px; }
+
+.dvcLeagueCountryFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.dvcLeagueCountryFilter input { accent-color: #f7931a; }
+.dvcLeagueCountry {
+  display: inline-block;
+  margin-inline-start: .45em;
+  padding: 0 .35em;
+  border: 1px solid #745433;
+  border-radius: 3px;
+  color: #ffba67;
+  font-size: .72em;
+  font-weight: 700;
+  vertical-align: .08em;
 }
 
 .dvcLeagueTableWrap {
