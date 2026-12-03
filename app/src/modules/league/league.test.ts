@@ -95,6 +95,34 @@ describe("BTC Liga", () => {
     expect(data.calendarStale).toBe(true);
   });
 
+  it("combines category-only SK and tagged CZ rounds, keeps local links and drops past starts", async () => {
+    const { normalizeEvent } = await import("../events/events.controller.js");
+    const { writeSnapshot } = await import("../../storage/database.js");
+    const { getLeagueEvents } = await import("./calendar.js");
+    const local = normalizeEvent({
+      title: "Mestský kvíz", start: "2026-12-17 18:00:00", custom_link: "https://example.org/levice",
+      extendedProps: { region: "Levice", categories: ["MeetUpy", "BTC Liga"] },
+    }, 0)!;
+    expect(local.category).toBe("BTC Liga");
+    writeSnapshot("events", [local, { ...local, title: "Pub kvíz", category: "MeetUpy" }]);
+    let available = true;
+    vi.stubGlobal("fetch", vi.fn(async () => available ? Response.json([
+      event("BTC Liga", "Levice", local.startsAt),
+      event("BTC Liga", "Brno"),
+      event("Pub kvíz", "Ostrava", "2026-12-08T17:00:00Z"),
+      { ...event("Zimní kvíz", "Praha", "2026-12-08T18:00:00+01:00"),
+        tags: [{ name: "BTC Liga" }], links: [{ url: "javascript:void(0)" }, { url: "https://example.org/praha" }] },
+    ]) : new Response(null, { status: 503 })));
+    const schedule = await getLeagueEvents();
+    expect(schedule).toEqual({ partial: false, items: [
+      { title: "Zimní kvíz", city: "Praha", startsAt: "2026-12-08T17:00:00.000Z", url: "https://example.org/praha" },
+      { title: "Mestský kvíz", city: "Levice", startsAt: "2026-12-17T17:00:00.000Z", url: "https://example.org/levice" },
+    ] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    available = false;
+    expect(await getLeagueEvents()).toEqual({ partial: true, items: schedule.items.slice(1) });
+  });
+
   it("rejects an unrecognized source when there is no saved standings snapshot", async () => {
     vi.stubGlobal("fetch", vi.fn(async url => String(url).includes("raw.githubusercontent.com")
       ? new Response("Source maintenance") : Response.json([])));

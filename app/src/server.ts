@@ -12,6 +12,7 @@ import { listVenues } from "./modules/map/map.controller.js";
 import { getImportStatus, markImportError } from "./modules/import/import-status.controller.js";
 import { getMyRsvp, getRsvpCounts, removeRsvp, submitRsvp } from "./modules/rsvp/rsvp.controller.js";
 import { getArticles } from "./modules/articles/articles.js";
+import { getLeagueEvents } from "./modules/league/calendar.js";
 import { getLeague } from "./modules/league/league.js";
 import { getCommunities, getCommunityUrl, refreshCommunities, getCommunitySyncStatus } from "./modules/communities/communities.js";
 import { isNostrAuthConfigured, nostrAuthChallengeGet, nostrAuthVerifyPost } from "./modules/nostr-auth/nostr-auth.controller.js";
@@ -134,6 +135,10 @@ export function createApp() {
     } catch {
       res.status(502).json({ error: "articles unavailable" });
     }
+  });
+
+  app.get("/v1/league/events", async (_req, res) => {
+    res.json(await getLeagueEvents());
   });
 
   app.get("/v1/league", async (_req, res) => {

@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { organizerCalendar } from "./calendar.js";
 import { readSnapshot, writeSnapshot } from "../../storage/database.js";
 
 const STANDINGS_URL = "https://raw.githubusercontent.com/jednadvacetorg/website/refs/heads/master/content/pages/liga.md";
-const CALENDAR_URL = "https://jednadvacet.org/api/events?community=all";
 const SNAPSHOT_KEY = "btc-league";
 const CACHE_DURATION = 15 * 60_000;
 const RETRY_DELAY = 60_000;
@@ -58,24 +58,6 @@ function parseStandings(markdown: string) {
   };
 }
 
-const calendarEvent = z.object({
-  title: z.string(),
-  start: z.iso.datetime(),
-  community: z.object({ name }),
-});
-
-function parseCalendarCities(events: unknown[], season: string): string[] {
-  const year = Number(season.slice(0, 4));
-  const firstDay = Date.UTC(year, 9, 1);
-  const end = Date.UTC(year + 1, 9, 1);
-  return events.flatMap(item => {
-    const parsed = calendarEvent.safeParse(item);
-    if (!parsed.success || !/\bbtc\s+lig[ay]\b/i.test(parsed.data.title)) return [];
-    const starts = Date.parse(parsed.data.start);
-    return starts >= firstDay && starts < end ? [parsed.data.community.name] : [];
-  });
-}
-
 async function fetchSource(url: string): Promise<Response> {
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "error" });
   if (!response.ok) throw new Error(`League source returned ${response.status}`);
@@ -83,18 +65,19 @@ async function fetchSource(url: string): Promise<Response> {
 }
 
 async function refresh(cached: LeagueSnapshot | null): Promise<LeagueSnapshot> {
-  const [results, calendar] = await Promise.allSettled([
+  const [data, calendar] = await Promise.all([
     fetchSource(STANDINGS_URL).then(response => response.text()).then(parseStandings),
-    fetchSource(CALENDAR_URL).then(response => response.json()).then(payload => z.array(z.unknown()).parse(payload)),
+    organizerCalendar(),
   ]);
-  if (results.status === "rejected") throw results.reason;
-
-  const data = results.value;
+  const year = Number(data.season.slice(0, 4));
+  const cities = calendar.events.filter(event => {
+    const start = Date.parse(event.startsAt);
+    return start >= Date.UTC(year, 9, 1) && start < Date.UTC(year + 1, 9, 1);
+  }).map(event => event.city);
   const snapshot = {
     ...data,
-    calendarCities: calendar.status === "fulfilled" ? parseCalendarCities(calendar.value, data.season)
-      : cached?.season === data.season ? cached.calendarCities : [],
-    calendarStale: calendar.status === "rejected",
+    calendarCities: calendar.stale && !cities.length && cached?.season === data.season ? cached.calendarCities : cities,
+    calendarStale: calendar.stale,
     checkedAt: new Date().toISOString(),
   };
   writeSnapshot(SNAPSHOT_KEY, snapshot);

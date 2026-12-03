@@ -13,6 +13,7 @@ import { useRsvp } from "../features/rsvp/useRsvp";
 import { AppHeader, AppNavigation, PageIntro, type AppView } from "../features/layout/AppLayout";
 import { AtlasGraphic } from "../features/layout/AtlasHero";
 import leagueLogo from "../features/league/btc-liga.svg";
+import { LeagueSchedule } from "../features/league/LeagueSchedule";
 import { LeagueView } from "../features/league/LeagueView";
 import { derivedAccountToPersisted, persistedToDerived, loadAccountFromStorage, saveAccountToStorage, idbGetAccount, idbSetAccount } from "../features/account/accountStorage";
 import logoMempoolUrl from "./logos/logo-mempool.svg?url";
@@ -43,7 +44,7 @@ type EventItem = {
 
 type RsvpCounts = Record<RsvpStatus, number>;
 type ViewName = AppView;
-const EVENT_CATEGORIES = ["MeetUpy", "Bitcoin Pivo", "Konferencie", "Ostatné"] as const;
+const EVENT_CATEGORIES = ["MeetUpy", "BTC Liga", "Bitcoin Pivo", "Konferencie", "Ostatné"] as const;
 
 
 
@@ -995,7 +996,7 @@ const App = (): ReactElement => {
                 </div>
                 <a className="dvcLeaguePromo" href="/liga">
                   <img src={leagueLogo} alt="" width="44" height="66" />
-                  <span><strong>BTC Liga</strong><small>Výsledky bitcoinových kvízov</small></span>
+                  <span><strong>BTC Liga</strong><LeagueSchedule apiBaseUrl={apiBaseUrl} compact /></span>
                   <span className="dvcLeaguePromoArrow" aria-hidden="true">→</span>
                 </a>
               </div>
