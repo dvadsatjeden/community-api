@@ -578,8 +578,8 @@ const App = (): ReactElement => {
       window.setTimeout(() => setAccountResetNotice(null), 5000);
     }
     setIsNostrSignInOpen(false);
-    setIsAccountModalOpen(false);
-  }, []);
+    setIsAccountModalOpen(Boolean(account));
+  }, [account]);
 
   const createAccount = (): void => {
     const next = deriveFromMnemonic(suggestedSeed);
@@ -1470,11 +1470,11 @@ const App = (): ReactElement => {
                       <>
                         <hr className="dvcDivider" />
                         <p className="dvcMuted dvcMuted--sm">
-                          Máš Nostr kľúč? Prihlás sa podpisom. Server vydá účet, ktorý obnovíš rovnakým Nostr kľúčom alebo jeho 12 slovami.
+                          Použi rozšírenie, Nostr Connect alebo súkromný kľúč nsec. Pri registrácii si môžeš vytvoriť aj nový nsec.
                         </p>
                         <div className="dvcRow">
                           <button className="dvcBtn dvcBtnGhost" type="button" onClick={() => setIsNostrSignInOpen(true)}>
-                            Prihlásiť sa cez Nostr
+                            Registrovať alebo prihlásiť sa cez Nostr
                           </button>
                         </div>
                       </>
@@ -1501,6 +1501,8 @@ const App = (): ReactElement => {
                         <div className="dvcLabel">Nostr npub (verejné)</div>
                         <code className="dvcCodeInline" style={{ wordBreak: "break-all" }}>{account.nostrPubkeyBech32}</code>
                       </div>
+                    ) : nostrLogin && apiBaseUrl && account.authMethod !== "nostr" ? (
+                      <div><button className="dvcBtn" type="button" onClick={() => setIsNostrSignInOpen(true)}>Priradiť Nostr účet</button></div>
                     ) : null}
 
                     <div>
@@ -1547,6 +1549,8 @@ const App = (): ReactElement => {
                         <p className="dvcMuted dvcMuted--sm">
                           {account.authMethod === "nostr" ? (
                             <>Na tomto zariadení máš potvrdenú zálohu. Slová účtu tu už neukladáme — na inom zariadení sa znova prihlás cez Nostr s rovnakým kľúčom.</>
+                          ) : account.nostrPubkeyBech32 ? (
+                            <>Záloha je potvrdená. Na inom zariadení sa prihlás prepojeným Nostr kľúčom alebo obnov účet svojimi 12 slovami.</>
                           ) : (
                             <>Na tomto zariadení máš potvrdené, že máš zálohu uloženú mimo aplikácie. Seed tu už neukladáme - na inom zariadení zadaj tých istých 12 slov.</>
                           )}
@@ -1562,7 +1566,7 @@ const App = (): ReactElement => {
                       </button>
                     </div>
                     <p className="dvcMuted dvcMuted--sm">
-                      {account.authMethod === "nostr"
+                      {account.nostrPubkeyBech32 || account.authMethod === "nostr"
                         ? "Rovnaké Nostr prihlásenie na inom zariadení obnoví tvoj účet aj RSVP históriu."
                         : "Rovnaký seed na inom zariadení obnoví tvoj účet aj RSVP históriu."}
                     </p>
@@ -1573,10 +1577,11 @@ const App = (): ReactElement => {
           </div>
         ) : null}
 
-        {apiBaseUrl && isNostrSignInOpen ? (
+        {apiBaseUrl && nostrLogin && isNostrSignInOpen ? (
           <Suspense fallback={<p className="dvcEmpty">Načítavam prihlásenie…</p>}><NostrSignInModal
             apiBaseUrl={apiBaseUrl}
-            isOpen={isNostrSignInOpen}
+            key={account?.ownerId ?? "login"}
+            linkAccount={account}
             onClose={() => setIsNostrSignInOpen(false)}
             onSuccess={onNostrSignInSuccess}
           /></Suspense>

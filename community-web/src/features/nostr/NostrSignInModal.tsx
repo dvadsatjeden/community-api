@@ -1,16 +1,16 @@
-import type { ReactElement } from "react";
-import { useCallback, useEffect, useState } from "react";
-import { BunkerSigner, parseBunkerInput } from "nostr-tools/nip46";
-import { generateSecretKey, SimplePool, type Event, type EventTemplate } from "nostr-tools";
+import { BUNKER_TIMEOUT_MS, createBunkerDecrypt } from "./bunkerDecrypt";
 import { nostrAuthErrorToCode } from "./nostrErrors";
+import type { ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BunkerSigner, parseBunkerInput } from "nostr-tools/nip46";
+import { finalizeEvent, generateSecretKey, getPublicKey, nip44, nip19, SimplePool } from "nostr-tools";
 import type { DerivedAccount } from "../account/seedRecovery";
-import { fetchNostrAuthChallenge, NOSTR_AUTH_EVENT_KIND, postNostrAuthVerify } from "./nostrAuthApi";
+import { authenticateNostr, type NostrSigner } from "./authenticateNostr";
 
 export type NostrSignInModalProps = {
   apiBaseUrl: string;
-  isOpen: boolean;
+  linkAccount: DerivedAccount | null;
   onClose: () => void;
-  /** Called with account ready to persist (mnemonic non-empty until user confirms backup). */
   onSuccess: (account: DerivedAccount) => void;
 };
 
@@ -20,9 +20,14 @@ function humanizeNostrAuthError(code: string): string {
     nip07_extension_missing: "V tomto prehliadači nie je dostupné Nostr rozšírenie (NIP-07).",
     bunker_url_required: "Zadaj bunker alebo nostrconnect URL.",
     invalid_bunker_url: "Neplatný bunker / Nostr Connect odkaz.",
-    nsec_required: "Vlož nsec.",
+    wrong_seed: "Zadané slová nepatria aktuálnemu účtu.",
+    seed_link_conflict: "Tento Nostr kľúč už je priradený k inému účtu s 12 slovami.",
+    seed_link_store_unavailable: "Prepojenia účtov sa nepodarilo načítať. Skús to znova.",
+    nip44_required: "Na otvorenie prepojeného účtu potrebuješ podpisovač s podporou NIP-44 alebo svoj nsec.",
+    signer_changed: "Nostr kľúč sa počas podpisovania zmenil. Skús to znova.",
+    bunker_decrypt_timeout: "Podpisovač včas neodpovedal na žiadosť o dešifrovanie. Skús to znova.",
     invalid_nsec: "Neplatný nsec.",
-    expected_nsec: "Očakávam bech32 nsec.",
+    nostr_login_failed: "Overenie Nostr kľúča sa nepodarilo.",
     invalid_event_signature: "Podpis udalosti bol odmietnutý.",
     unknown_or_expired_challenge: "Výzva expirovala — skús znova.",
     invalid_verify_payload: "Neočakávaná odpoveď servera.",
@@ -61,74 +66,57 @@ function isNostrConnectUri(raw: string): boolean {
   }
 }
 
-function buildAuthTemplate(challengeId: string): EventTemplate {
-  return {
-    kind: NOSTR_AUTH_EVENT_KIND,
-    created_at: Math.floor(Date.now() / 1000),
-    tags: [["challenge", challengeId]],
-    content: "",
-  };
-}
-
 export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | null => {
-  const { apiBaseUrl, isOpen, onClose, onSuccess } = props;
+  const { apiBaseUrl, linkAccount, onClose, onSuccess } = props;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [bunkerInput, setBunkerInput] = useState("");
+  const [nsecInput, setNsecInput] = useState("");
+  const [generatedNsec, setGeneratedNsec] = useState("");
+  const [keySaved, setKeySaved] = useState(false);
+  const [words, setWords] = useState("");
   const [signerAuthUrl, setSignerAuthUrl] = useState<string | null>(null);
-
+  const [standalone, setStandalone] = useState(false);
+  const lifetime = useRef(new AbortController());
   useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    setBusy(false);
-    setBunkerInput("");
-    setSignerAuthUrl(null);
-  }, [isOpen]);
+    lifetime.current = new AbortController();
+    return () => lifetime.current.abort();
+  }, []);
 
-  const runVerify = useCallback(
-    async (sign: (tpl: EventTemplate) => Promise<Event>) => {
-      setError(null);
-      setSignerAuthUrl(null);
-      setBusy(true);
-      try {
-        const ch = await fetchNostrAuthChallenge(apiBaseUrl);
-        if (ch.kind !== NOSTR_AUTH_EVENT_KIND) {
-          throw new Error("server_challenge_kind_mismatch");
-        }
-        const tpl = buildAuthTemplate(ch.challengeId);
-        const signed = await sign(tpl);
-        const v = await postNostrAuthVerify(apiBaseUrl, signed);
-        const account: DerivedAccount = {
-          mnemonic: v.mnemonic.trim(),
-          ownerId: v.ownerId,
-          rsvpToken: v.rsvpToken,
-          seedBackedUpConfirmed: false,
-          authMethod: "nostr",
-          nostrPubkeyBech32: v.npub || undefined,
-        };
-        onSuccess(account);
-        onClose();
-      } catch (e) {
-        setError(humanizeNostrAuthError(nostrAuthErrorToCode(e)));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [apiBaseUrl, onClose, onSuccess]
-  );
+  const run = async (operation: (authenticate: (signer: NostrSigner) => Promise<void>) => Promise<void>) => {
+    const signal = lifetime.current.signal;
+    setError(null);
+    setSignerAuthUrl(null);
+    setBusy(true);
+    try {
+      await operation(async (signer) => {
+        const result = await authenticateNostr({ apiBaseUrl, signer, linkAccount, words, signal, standalone });
+        if (!signal.aborted) onSuccess(result);
+      });
+    } catch (e) {
+      if (!signal.aborted) setError(humanizeNostrAuthError(nostrAuthErrorToCode(e)));
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  };
 
   const onNip07 = (): void => {
-    void runVerify(async (tpl) => {
+    void run(async (authenticate) => {
       const n = window.nostr;
-      if (!n?.signEvent) {
-        throw new Error("nip07_extension_missing");
-      }
-      return n.signEvent(tpl);
+      if (!n?.signEvent) throw new Error("nip07_extension_missing");
+      await authenticate({
+        getPublicKey: () => n.getPublicKey(),
+        signEvent: (tpl) => n.signEvent(tpl),
+        decrypt: (sender, payload) => {
+          if (!n.nip44) throw new Error("nip44_required");
+          return n.nip44.decrypt(sender, payload);
+        },
+      });
     });
   };
 
   const onNip46 = (): void => {
-    void runVerify(async (tpl) => {
+    void run(async (authenticate) => {
       const rawIn = bunkerInput.trim();
       if (!rawIn) throw new Error("bunker_url_required");
       const raw = normalizeBunkerConnectionInput(rawIn);
@@ -137,6 +125,7 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
       const bunkerSignerOpts = {
         pool,
         onauth: (authUrl: string) => {
+          if (lifetime.current.signal.aborted) return;
           let safeUrl: URL;
           try { safeUrl = new URL(authUrl); } catch { setError("Podpisovač vrátil neplatný odkaz na overenie."); return; }
           if (safeUrl.protocol !== "https:" || safeUrl.username || safeUrl.password) {
@@ -153,14 +142,18 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
       let signer: BunkerSigner | null = null;
       try {
         if (isNostrConnectUri(raw)) {
-          signer = await BunkerSigner.fromURI(generateSecretKey(), raw, bunkerSignerOpts, 300_000);
+          signer = await BunkerSigner.fromURI(generateSecretKey(), raw, bunkerSignerOpts, BUNKER_TIMEOUT_MS);
         } else {
           const bp = await parseBunkerInput(raw);
           if (!bp) throw new Error("invalid_bunker_url");
           signer = BunkerSigner.fromBunker(generateSecretKey(), bp, bunkerSignerOpts);
         }
         await signer.connect();
-        return await signer.signEvent(tpl);
+        await authenticate({
+          getPublicKey: signer.getPublicKey.bind(signer),
+          signEvent: signer.signEvent.bind(signer),
+          decrypt: createBunkerDecrypt(signer, lifetime.current.signal),
+        });
       } finally {
         try {
           if (signer) await signer.close();
@@ -172,17 +165,45 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
     });
   };
 
-  if (!isOpen) return null;
+  const onNsec = (): void => {
+    void run(async (authenticate) => {
+      const raw = generatedNsec || nsecInput.trim();
+      let secret: Uint8Array;
+      try {
+        const decoded = nip19.decode(raw);
+        if (decoded.type !== "nsec") throw new Error();
+        secret = decoded.data;
+      } catch {
+        throw new Error("invalid_nsec");
+      }
+      setNsecInput("");
+      try {
+        await authenticate({
+          getPublicKey: async () => getPublicKey(secret),
+          signEvent: async (tpl) => finalizeEvent(tpl, secret),
+          decrypt: async (sender, payload) => {
+            const key = nip44.v2.utils.getConversationKey(secret, sender);
+            try { return nip44.v2.decrypt(payload, key); } finally { key.fill(0); }
+          },
+        });
+      } finally {
+        secret.fill(0);
+      }
+    });
+  };
+
+  const title = linkAccount ? "Priradiť Nostr účet" : "Registrácia a prihlásenie cez Nostr";
 
   return (
-    <div className="dvcModal" role="dialog" aria-modal="true" aria-label="Prihlásenie cez Nostr" onClick={onClose}>
+    <div className="dvcModal" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="dvcModalPanel dvcNostrModalPanel" onClick={(e) => e.stopPropagation()}>
         <button className="dvcModalClose" type="button" onClick={onClose} aria-label="Zatvoriť">
           ×
         </button>
-        <h2 className="dvcModalTitle">Prihlásenie cez Nostr</h2>
+        <h2 className="dvcModalTitle">{title}</h2>
         <p className="dvcMuted dvcMuted--sm" style={{ marginBottom: "16px" }}>
-          Podpíš výzvu rozšírením alebo vzdialeným podpisovačom. Server po overení vydá obnoviteľný účet. Jeho 12 slov pozná aj server; svoj Nostr súkromný kľúč sem nevkladáš.
+          {linkAccount ? "Na inom zariadení sa týmto Nostr kľúčom prihlásiš priamo do svojho účtu bez zadávania 12 slov."
+            : "Použi svoj Nostr kľúč alebo si pri registrácii vytvor nový. Pri samostatnom Nostr účte vydáva jeho 12 slov server."}
         </p>
 
         {error ? <p className="dvcFieldError" style={{ marginBottom: "12px" }}>{error}</p> : null}
@@ -192,6 +213,11 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
           <a className="dvcBtn dvcBtnPrimary" href={signerAuthUrl} target="_blank" rel="noopener noreferrer">Otvoriť overenie podpisovača</a>
         </div> : null}
 
+        {linkAccount && !linkAccount.mnemonic && <label className="dvcLabel">
+          Na prepojenie zadaj 12 slov svojho aktuálneho účtu
+          <input className="dvcInput" type="password" autoComplete="off" spellCheck={false} value={words}
+            disabled={busy} onChange={(e) => setWords(e.target.value)} />
+        </label>}
         <div className="dvcNostrMethodGrid">
           <MethodCard
             title="Rozšírenie v prehliadači (NIP-07)"
@@ -227,8 +253,46 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
             </button>
           </div>
 
-
+          <div className="dvcNostrMethodBlock dvcNostrMethodBlock--warn">
+            <span className="dvcNostrMethodIcon" aria-hidden>
+              <IconWarn />
+            </span>
+            <span className="dvcNostrMethodTitle">Súkromný kľúč (nsec)</span>
+            <span className="dvcNostrMethodDesc">Kto má tento kľúč, má prístup k tvojmu Nostr účtu.</span>
+            {generatedNsec ? <>
+              <label>Nový nsec — ulož si ho do správcu hesiel
+                <input className="dvcInput" readOnly value={generatedNsec} onFocus={(e) => e.target.select()} />
+              </label>
+              <label><input type="checkbox" checked={keySaved} disabled={busy} onChange={(e) => setKeySaved(e.target.checked)} /> Mám svoj nsec bezpečne uložený.</label>
+            </> : <>
+              <input className="dvcInput" type="password" aria-label="Súkromný kľúč nsec" placeholder="nsec1…"
+                value={nsecInput} onChange={(e) => setNsecInput(e.target.value)} spellCheck={false}
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" disabled={busy} />
+              {!linkAccount && <button className="dvcBtn dvcBtnGhost" type="button" disabled={busy}
+                onClick={() => {
+                  const key = generateSecretKey();
+                  setGeneratedNsec(nip19.nsecEncode(key));
+                  setStandalone(false);
+                  key.fill(0);
+                  setNsecInput("");
+                }}>Vytvoriť nový nsec</button>}
+            </>}
+            <button className="dvcBtn dvcBtnPrimary dvcNostrMethodSubmit" type="button" onClick={onNsec}
+              disabled={busy || (generatedNsec ? !keySaved : !nsecInput.trim())}>
+              {generatedNsec ? "Zaregistrovať sa" : linkAccount ? "Priradiť cez nsec" : "Pokračovať cez nsec"}
+            </button>
+          </div>
         </div>
+
+        {!linkAccount && !generatedNsec && (
+          <details>
+            <summary>Ďalšie možnosti prihlásenia</summary>
+            <label>
+              <input type="checkbox" checked={standalone} disabled={busy}
+                onChange={(e) => setStandalone(e.target.checked)} /> Otvoriť starší samostatný Nostr účet
+            </label>
+          </details>
+        )}
 
         <div className="dvcRow" style={{ justifyContent: "flex-end", marginTop: "16px" }}>
           <button className="dvcBtn dvcBtnGhost" type="button" onClick={onClose} disabled={busy}>

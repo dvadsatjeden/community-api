@@ -1,7 +1,9 @@
+import type { SeedLink } from "./seedLink";
 import type { Event } from "nostr-tools";
 
 /** Must match `NOSTR_AUTH_EVENT_KIND` in community-api `nostr-auth.controller.ts`. */
 export const NOSTR_AUTH_EVENT_KIND = 27241;
+export const NOSTR_LINK_EVENT_KIND = 27242;
 
 export type NostrChallengeResponse = {
   challengeId: string;
@@ -15,6 +17,7 @@ export type NostrVerifySuccess = {
   mnemonic: string;
   nostrPubkeyHex: string;
   npub: string;
+  seedLink?: SeedLink;
 };
 
 function joinUrl(base: string, path: string): string {
@@ -43,7 +46,8 @@ export async function postNostrAuthVerify(apiBaseUrl: string, event: Event): Pro
   if (
     typeof body.ownerId !== "string" ||
     typeof body.rsvpToken !== "string" ||
-    typeof body.mnemonic !== "string"
+    typeof body.nostrPubkeyHex !== "string" || body.nostrPubkeyHex !== event.pubkey ||
+    typeof body.npub !== "string" || typeof body.mnemonic !== "string"
   ) {
     throw new Error("invalid_verify_payload");
   }
