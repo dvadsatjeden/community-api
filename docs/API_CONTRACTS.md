@@ -107,7 +107,9 @@ Requires a matching VAPID keypair. Delivery results are tracked per subscription
 Requires stable `NOSTR_AUTH_SECRET` (min 32 characters). `REDIS_URL` optionally shares one-time challenge storage; otherwise memory is used.
 
 - `GET /auth/nostr/challenge`: `{ challengeId, kind: 27241, message }`; expires in 5 minutes.
-- `POST /auth/nostr/verify`: `{ event }`, valid Schnorr signature, kind 27241, `tags: [["challenge", id]]`, `created_at` within ±5 minutes.
+- `POST /auth/nostr/verify`: `{ event }`, valid Schnorr signature, kind 27241 for login or 27242 to link a seed account, `tags: [["challenge", id]]`, `created_at` within ±5 minutes.
 - Success: `{ ownerId, rsvpToken, mnemonic, nostrPubkeyHex, npub }`. Mnemonic and token are sensitive. Server derives the same account from the mnemonic as the browser, enabling backup recovery.
+
+A link event signs a JSON envelope in its content with the ephemeral hex public key `sender` and two NIP-44 v2 ciphertexts, `wrappedKey` and `encryptedSeed`. SQLite stores the first envelope for each verified public key. Further link requests return the existing envelope. Login returns it in the optional `seedLink` field. Clients decrypt it to recover the original seed account. The other fields continue to identify the standalone Nostr account.
 
 All auth responses carrying challenges or credentials use `no-store`. Invalid/reused challenges → 400; disabled login or failed challenge store → 503. The server knows Nostr-derived mnemonic; see SEED_ACCOUNT_FLOW.md.

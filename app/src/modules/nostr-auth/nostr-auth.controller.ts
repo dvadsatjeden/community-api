@@ -1,3 +1,4 @@
+import { parseSeedLink, seedLinkForSigner, type SeedLink } from "./nostr-seed-link.js";
 import { randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
 import { nip19, verifyEvent, type Event } from "nostr-tools";
@@ -6,6 +7,7 @@ import { CHALLENGE_TTL_SEC, getNostrChallengeStore } from "./nostr-challenge-sto
 
 /** Custom auth event kind for Dvadsatjeden community-api (documented in API_CONTRACTS). */
 export const NOSTR_AUTH_EVENT_KIND = 27241;
+export const NOSTR_LINK_EVENT_KIND = 27242;
 
 function getSecret(): string | null {
   const s = process.env.NOSTR_AUTH_SECRET?.trim();
@@ -82,7 +84,7 @@ export async function nostrAuthVerifyPost(req: Request, res: Response): Promise<
     return;
   }
 
-  if (event.kind !== NOSTR_AUTH_EVENT_KIND) {
+  if (event.kind !== NOSTR_AUTH_EVENT_KIND && event.kind !== NOSTR_LINK_EVENT_KIND) {
     res.status(400).json({ error: "invalid_event_kind" });
     return;
   }
@@ -119,6 +121,25 @@ export async function nostrAuthVerifyPost(req: Request, res: Response): Promise<
     return;
   }
 
+  // A login signature cannot authorize creating a link. The signer commits
+  // to the complete encrypted envelope in a separate event kind.
+  let seedLink: SeedLink | null;
+  let requested: SeedLink | undefined;
+  if (event.kind === NOSTR_LINK_EVENT_KIND) {
+    try {
+      requested = parseSeedLink(JSON.parse(event.content));
+    } catch {
+      res.status(400).json({ error: "invalid_seed_link" });
+      return;
+    }
+  }
+  try {
+    seedLink = seedLinkForSigner(pubkeyHex, requested);
+  } catch {
+    res.status(503).json({ error: "seed_link_store_unavailable" });
+    return;
+  }
+
   try {
     const cred = deriveNostrCredentials(secret, pubkeyHex);
     let npub: string;
@@ -134,6 +155,7 @@ export async function nostrAuthVerifyPost(req: Request, res: Response): Promise<
       mnemonic: cred.mnemonic,
       nostrPubkeyHex: pubkeyHex,
       npub,
+      ...(seedLink && { seedLink }),
     });
   } catch {
     res.status(500).json({ error: "derivation_failed" });

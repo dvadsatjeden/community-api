@@ -5,6 +5,7 @@ import { deriveNostrCredentials, sha256HexUtf8 } from "./nostr-crypto.js";
 import {
   _resetNostrChallengesForTesting,
   NOSTR_AUTH_EVENT_KIND,
+  NOSTR_LINK_EVENT_KIND,
   nostrAuthChallengeGet,
   nostrAuthVerifyPost,
 } from "./nostr-auth.controller.js";
@@ -129,6 +130,33 @@ describe("nostrAuthChallengeGet / nostrAuthVerifyPost", () => {
     expect(body.ownerId).toBe(expected.ownerId);
     expect(body.rsvpToken).toBe(expected.rsvpToken);
     expect(body.mnemonic).toBe(expected.mnemonic);
+  });
+
+  it("publishes only the first signed link and isolates it by verified public key", async () => {
+    const key = generateSecretKey();
+    const request = async (kind: number, content: string, signer = key) => {
+      const challenge = mockRes();
+      await nostrAuthChallengeGet({} as Request, challenge);
+      const { challengeId } = challenge.__body as { challengeId: string };
+      const event = finalizeEvent({
+        kind, content, created_at: Math.floor(Date.now() / 1000), tags: [["challenge", challengeId]],
+      }, signer);
+      const res = mockRes();
+      await nostrAuthVerifyPost({ body: { event } } as Request, res);
+      return res;
+    };
+    const payload = Buffer.alloc(131, 2).toString("base64");
+    const envelopes = [key, generateSecretKey()].map((sk) => ({
+      sender: getPublicKey(sk), wrappedKey: payload, encryptedSeed: payload,
+    }));
+    expect((await request(NOSTR_LINK_EVENT_KIND, "{}")).statusCode).toBe(400);
+    expect((await request(NOSTR_AUTH_EVENT_KIND, JSON.stringify(envelopes[0]))).__body).not.toHaveProperty("seedLink");
+    const attempts = await Promise.all(envelopes.map((link) => request(NOSTR_LINK_EVENT_KIND, JSON.stringify(link))));
+    const stored = (attempts[0].__body as { seedLink: unknown }).seedLink;
+    expect(envelopes).toContainEqual(stored);
+    expect(attempts[1].__body).toHaveProperty("seedLink", stored);
+    expect((await request(NOSTR_AUTH_EVENT_KIND, "")).__body).toHaveProperty("seedLink", stored);
+    expect((await request(NOSTR_AUTH_EVENT_KIND, "", generateSecretKey())).__body).not.toHaveProperty("seedLink");
   });
 
   it("rejects reuse of same challenge", async () => {
