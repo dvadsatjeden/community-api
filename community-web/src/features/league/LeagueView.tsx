@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cityKey, isSlovakCity, rankByPoints, type Standing } from "./standings";
+import { LeagueSchedule } from "./LeagueSchedule";
 import { LeagueRewards, REWARDS_SEASON } from "./LeagueRewards";
 import "./league.css";
 
@@ -114,6 +115,7 @@ export function LeagueView({ apiBaseUrl }: { apiBaseUrl: string }) {
         <a className="dvcBtn dvcBtnGhost" href={SOURCE_URL}>Stránka Ligy <span aria-hidden="true">↗</span></a>
         <a className="dvcBtn dvcBtnGhost" href={CALENDAR_URL}>Kalendár Ligy <span aria-hidden="true">↗</span></a>
       </div>
+      <LeagueSchedule apiBaseUrl={apiBaseUrl} />
       {!league ? (
         <p className="dvcEmpty" role="status">{unavailable ? "Výsledky sa nepodarilo načítať. Skús oficiálnu stránku Ligy." : "Načítavam výsledky Ligy…"}</p>
       ) : (

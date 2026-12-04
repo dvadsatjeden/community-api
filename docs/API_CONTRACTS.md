@@ -32,6 +32,8 @@ Events are imported from the configured comma-separated `EVENTS_SOURCE_URL` endp
 
 Requests reuse a SQLite snapshot for 15 minutes. An unavailable or unrecognized standings source leaves the last snapshot available with `stale: true`. Without a snapshot, the API returns `502` and `league_source_unavailable`. If the calendar is unavailable, the response sets `calendarStale: true` and retains calendar cities from the last snapshot for the same season.
 
+`GET /v1/league/events` returns `{ items: [{ title, startsAt, city, url }], partial }` in ascending start-time order, excluding past starts. It combines the configured events import (including WordPress categories in `extendedProps.categories`) with explicitly titled or tagged league events from the Jednadvacet calendar. A round listed by both calendars at the same time in the same city uses the local listing. Start times are ISO instants, and a missing city is an empty string. If a calendar is unavailable, the endpoint sets `partial` and uses available or previously imported rounds. This endpoint works independently of the standings source.
+
 ## Communities: authoritative source API
 
 Configure `COMMUNITIES_SOURCE_URL` with the upstream endpoint. Default: `https://www.dvadsatjeden.org/wp-json/community-map/v1/communities`, provided by `integrations/wordpress/community-source.php`. The old app plugin's `/wp-json/dvadsatjeden/v1/communities` remains a temporary compatible source until the independent exporter is installed.

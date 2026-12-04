@@ -162,3 +162,15 @@
 }
 .dvcLeaguePartners a:hover { border-color: var(--dvc-btc); }
 .dvcLeaguePartners img { width: 100%; height: 38px; object-fit: contain; }
+
+.dvcLeagueSchedule { list-style: none; padding: 0; margin: 8px 0 0; }
+.dvcLeagueSchedule li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--dvc-border);
+}
+.dvcLeagueSchedule a { font-weight: 650; overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { isLeagueLabel } from "../league/label.js";
 import { toDate } from "date-fns-tz";
 import { createHash } from "node:crypto";
 import type { EventItem } from "../contracts.js";
@@ -30,7 +31,7 @@ const pickString = (...values: unknown[]): string | undefined => {
   return undefined;
 };
 
-const pickHttpUrl = (...values: unknown[]): string | undefined => {
+export const pickHttpUrl = (...values: unknown[]): string | undefined => {
   for (const value of values) {
     if (typeof value !== "string") continue;
     try {
@@ -69,6 +70,7 @@ export const normalizeCategoryTerm = (rawCategory: string | undefined, title: st
   const c = (rawCategory ?? "").trim().toLowerCase();
   const t = title.trim().toLowerCase();
 
+  if (isLeagueLabel(c) || isLeagueLabel(t)) return "BTC Liga";
   if (c.includes("pivo") || t.includes("pivo")) {
     return "Bitcoin Pivo";
   }
@@ -110,11 +112,14 @@ export const normalizeEvent = (event: Record<string, unknown>, index: number): E
     (ext ? toIso(ext.end) : undefined);
 
   const customLink = pickHttpUrl(event.custom_link, event.url, event.link);
+  const categories = Array.isArray(ext?.categories) ? ext.categories.filter((c): c is string => typeof c === "string") : [];
   const rawCategory = pickString(
+    categories.find(isLeagueLabel),
     event.category,
     event.categoryName,
     typeof ext?.category === "string" ? ext.category : undefined,
-    typeof ext?.event_type === "string" ? ext.event_type : undefined
+    typeof ext?.event_type === "string" ? ext.event_type : undefined,
+    ...categories
   );
   const address =
     pickString(event.locationName, event.location, event.venue, ext?.address) ?? pickString(event.address);
