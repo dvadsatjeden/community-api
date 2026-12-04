@@ -3,6 +3,9 @@ import { plainTextHtml, TZ } from "../../app/utils";
 
 type Round = { title: string; startsAt: string; city: string; url: string };
 type Schedule = { items: Round[]; partial: boolean };
+const requestTimeoutMs = 30_000;
+const maxTimerDelayMs = 2_147_483_647;
+const updateWarning = "Kalendáre sa nepodarilo úplne aktualizovať.";
 const dateFormat = new Intl.DateTimeFormat("sk-SK", {
   day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TZ,
 });
@@ -18,32 +21,54 @@ export function LeagueSchedule({ apiBaseUrl, compact = false }: { apiBaseUrl: st
 
   useEffect(() => {
     if (!apiBaseUrl) return;
-    const controller = new AbortController();
+    let disposed = false;
+    let request: AbortController;
     let timer: number;
     const refresh = async () => {
+      request = new AbortController();
+      const timeout = window.setTimeout(() => request.abort(), requestTimeoutMs);
       try {
-        const response = await fetch(`${apiBaseUrl}/v1/league/events`, { signal: controller.signal });
+        const response = await fetch(`${apiBaseUrl}/v1/league/events`, { signal: request.signal });
         if (!response.ok) throw new Error("Schedule unavailable");
         const data = await response.json() as Schedule;
         if (!Array.isArray(data.items)) throw new Error("Invalid league schedule");
-        if (!controller.signal.aborted) {
-          setSchedule(data);
+        if (!disposed) {
+          setSchedule(previous => compact && data.partial && !data.items.length && previous
+            ? { ...data, items: previous.items }
+            : data);
           setFailed(false);
         }
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!disposed) setFailed(true);
       } finally {
-        if (!controller.signal.aborted) timer = window.setTimeout(refresh, 300_000);
+        window.clearTimeout(timeout);
+        if (!disposed) timer = window.setTimeout(refresh, 300_000);
       }
     };
     void refresh();
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [apiBaseUrl]);
+    return () => { disposed = true; request.abort(); window.clearTimeout(timer); };
+  }, [apiBaseUrl, compact]);
 
-  const rounds = schedule?.items.filter(round => Date.parse(round.startsAt) >= Date.now()) ?? [];
-  if (compact) return <small>{rounds[0]
+  useEffect(() => {
+    const first = schedule?.items[0];
+    if (!schedule || !first) return;
+    const delay = Math.max(0, Date.parse(first.startsAt) - Date.now());
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setSchedule(current => current === schedule
+        ? { ...schedule, items: schedule.items.filter(round => Date.parse(round.startsAt) > now) }
+        : current);
+    }, Math.min(delay, maxTimerDelayMs));
+    return () => window.clearTimeout(timer);
+  }, [schedule]);
+
+  const rounds = schedule?.items.filter(round => Date.parse(round.startsAt) > Date.now()) ?? [];
+  const showWarning = failed || schedule?.partial;
+  if (compact) return <><small>{rounds[0]
     ? <>Najbližšie kolo · <RoundTime round={rounds[0]} />{!rounds[0].city && <> · {plainTextHtml(rounds[0].title)}</>}</>
-    : "Výsledky bitcoinových kvízov"}</small>;
+    : "Výsledky bitcoinových kvízov"}</small>
+    {showWarning && <small role="status">{updateWarning}</small>}
+  </>;
 
   return (
     <section aria-labelledby="league-upcoming">
@@ -54,7 +79,7 @@ export function LeagueSchedule({ apiBaseUrl, compact = false }: { apiBaseUrl: st
           <span className="dvcMuted"><RoundTime round={round} /></span>
         </li>)}
       </ul>}
-      {failed || schedule?.partial ? <p className="dvcMuted" role="status">Kalendáre sa nepodarilo úplne aktualizovať.</p>
+      {showWarning ? <p className="dvcMuted" role="status">{updateWarning}</p>
         : !schedule ? <p className="dvcMuted" role="status">Načítavam termíny…</p>
         : !rounds.length && <p className="dvcMuted">Ďalšie kolá zatiaľ nemajú zverejnený termín.</p>}
     </section>
