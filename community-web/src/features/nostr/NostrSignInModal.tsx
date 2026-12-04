@@ -1,3 +1,4 @@
+import { BUNKER_TIMEOUT_MS, createBunkerDecrypt } from "./bunkerDecrypt";
 import { nostrAuthErrorToCode } from "./nostrErrors";
 import type { ReactElement } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ function humanizeNostrAuthError(code: string): string {
     seed_link_store_unavailable: "Prepojenia účtov sa nepodarilo načítať. Skús to znova.",
     nip44_required: "Na otvorenie prepojeného účtu potrebuješ podpisovač s podporou NIP-44 alebo svoj nsec.",
     signer_changed: "Nostr kľúč sa počas podpisovania zmenil. Skús to znova.",
+    bunker_decrypt_timeout: "Podpisovač včas neodpovedal na žiadosť o dešifrovanie. Skús to znova.",
     invalid_nsec: "Neplatný nsec.",
     nostr_login_failed: "Overenie Nostr kľúča sa nepodarilo.",
     invalid_event_signature: "Podpis udalosti bol odmietnutý.",
@@ -140,7 +142,7 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
       let signer: BunkerSigner | null = null;
       try {
         if (isNostrConnectUri(raw)) {
-          signer = await BunkerSigner.fromURI(generateSecretKey(), raw, bunkerSignerOpts, 300_000);
+          signer = await BunkerSigner.fromURI(generateSecretKey(), raw, bunkerSignerOpts, BUNKER_TIMEOUT_MS);
         } else {
           const bp = await parseBunkerInput(raw);
           if (!bp) throw new Error("invalid_bunker_url");
@@ -150,7 +152,7 @@ export const NostrSignInModal = (props: NostrSignInModalProps): ReactElement | n
         await authenticate({
           getPublicKey: signer.getPublicKey.bind(signer),
           signEvent: signer.signEvent.bind(signer),
-          decrypt: signer.nip44Decrypt.bind(signer),
+          decrypt: createBunkerDecrypt(signer, lifetime.current.signal),
         });
       } finally {
         try {
